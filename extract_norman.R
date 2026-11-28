@@ -3,6 +3,7 @@ library(dplyr)
 library(purrr)
 library(tidyr)
 
+# NOT YET WORKING
 # get info from norman suspect exchange empodat db
 
 # write function to get data by inchikey

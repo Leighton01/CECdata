@@ -1,7 +1,7 @@
 # Downloaded PikMe from: https://zenodo.org/records/15647470
 # Downloaded on 20260511
 
-
+# NOT YET NEEDED
 # unforutantely does not contain the info we need, might use vannmiljo_paramater_id_norway to get MEC from vannmiljo db but will try the norman ones first
 library(tidyverse)
 library(arrow)

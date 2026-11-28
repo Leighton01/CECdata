@@ -6,6 +6,7 @@ library(janitor)
 library(ctxR)
 
 # register epa api key, store in envir
+# (key is free to request, replace if no longer working)
 register_ctx_api_key("4d4cbbce-4265-4b24-9712-326c0d8ea618", write = T)
 
 # get ids
