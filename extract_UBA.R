@@ -13,7 +13,7 @@ col.head.uba <- raw.uba[2,]
 clean.uba <- raw.uba %>% slice(3:n())
 colnames(clean.uba) <- col.head.uba
 
-# check how many we get get form this, only 91 cecs but tons of measreuments
+# check how many cecs we  get from this
 sum(unique(clean.uba$`CAS number`) %in% t.chemicals$cas)
 
 # extract the cols we need
@@ -37,5 +37,4 @@ uba.final <- clean.uba %>%
   ) %>%
   distinct()
 
-write.xlsx(uba.final,
-           "CEC_Table_Measurements_20260902.xlsx")
+write.xlsx(uba.final, "CEC_Table_Measurements_20261220.xlsx")

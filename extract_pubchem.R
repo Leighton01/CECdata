@@ -4,7 +4,7 @@ library(tidyverse)
 library(webchem)
 library(janitor)
 library(ctxR)
-
+library(beepr)
 
 # CTS not working since beginning of May 2026 due to recent cyber attack -May 17 2026
 # run cts relevant lines once fixed
@@ -18,22 +18,22 @@ ping_service(
               "nist", "opsin", "pc", "srs", "wd"),
   apikey = NULL
 )
-
-# check chemspider api key
-cs_check_key()
+#
+# # check chemspider api key
+# cs_check_key()
 
 # register epa api key, store in envir
 register_ctx_api_key("4d4cbbce-4265-4b24-9712-326c0d8ea618", write = T)
 
 # TABLE: CHEMICALS --------------------------------------------------------
 # # Get InChIKey from CAS, CIR api
-# inch.map.cas.cir <- cir_query(clean$CAS,
+# inch.map.cas.cir <- cir_query(clean$cas,
 #                                representation = "stdinchikey",
 #                                match = "all",
 #                                verbose = FALSE)
 #
-# saveRDS(inch.map.cas.cir, "inch.map.cas.cir_0608.RDS")
-inch.map.cas.cir <- readRDS("inch.map.cas.cir_0608.RDS")
+# saveRDS(inch.map.cas.cir, "inch.map.cas.cir.RDS")
+inch.map.cas.cir <- readRDS("inch.map.cas.cir.RDS")
 
 # Many CAS will have multiple inchikeys. Add only uniques to list.
 # var naming structure: "inchikey from cas, api CIR, unique only"
@@ -55,13 +55,16 @@ clean.inch <- inch.map.cas.cir.uniq %>%
 
 # # Get CID from inchikey (retrieved through CIR) from pubchem API
 # cid.map.inch.pc <- get_cid(
-#   inch.map.cas.cir.uniq$InChIKey,
+#   inch.map.cas.cir.uniq$inchikey,
 #   from = "inchikey",
 #   match = "all",
 #   verbose = FALSE)
 #
-# saveRDS(cid.map.inch.pc, "cid.map.inch.pc_0608.RDS")
-cid.map.inch.pc <- readRDS("cid.map.inch.pc_0608.RDS")
+# saveRDS(cid.map.inch.pc, "cid.map.inch.pc.RDS")
+# beep(sound = 3)
+
+cid.map.inch.pc <- readRDS("cid.map.inch.pc.RDS")
+
 
 # Again, keep only the unique CIDs
 cid.map.inch.pc.uniq <- cid.map.inch.pc %>%
@@ -77,8 +80,9 @@ cid.map.inch.pc.uniq <- cid.map.inch.pc %>%
 #   match = "all",
 #   verbose = FALSE)
 #
-# saveRDS(cid.map.name.pc, "cid.map.name.pc_0608.RDS")
-cid.map.name.pc <- readRDS("cid.map.name.pc_0608.RDS")
+# saveRDS(cid.map.name.pc, "cid.map.name.pc.RDS")
+# beep(sound = 3)
+cid.map.name.pc <- readRDS("cid.map.name.pc.RDS")
 
 cid.map.name.pc.uniq <- cid.map.name.pc %>%
   group_by(query) %>%
@@ -94,8 +98,9 @@ cid.map.name.pc.uniq <- cid.map.name.pc %>%
 #   match = "all",
 #   verbose = FALSE)
 #
-# saveRDS(cid.map.cas.pc, )
-cid.map.cas.pc <- readRDS("cid.map.cas.pc_0608.RDS")
+# saveRDS(cid.map.cas.pc, "cid.map.cas.pc.RDS")
+# beep(sound = 3)
+cid.map.cas.pc <- readRDS("cid.map.cas.pc.RDS")
 
 cid.map.cas.pc.uniq <- cid.map.cas.pc %>%
   group_by(query) %>%
@@ -139,16 +144,18 @@ saveRDS(ids.other, "ids.other.RDS")
 # retrieve CAS based on CID for verification
 cas.pc <- pc_sect(cid.map.uniq$cid, "CAS", domain = "compound", verbose=F)
 saveRDS(cas.pc, "cas.pc.RDS")
+beep(sound = 3)
 
 # Group and take only the uniques
 ids.other.uniq <- ids.other %>%
   group_by(CID) %>%
   filter(n() == 1) %>%
   slice(1) %>%
-  ungroup()
+  ungroup() |>
+  mutate(CID = as.character(CID))
 
 cas.pc.uniq <- cas.pc %>%
-  group_by(CID) %>%
+  group_by(ID) %>%
   filter(n() == 1) %>%
   slice(1) %>%
   ungroup()
@@ -157,7 +164,7 @@ cas.pc.uniq <- cas.pc %>%
 clean.ids <- clean %>%
   left_join(clean.inch %>% select(name, inchikey), join_by(name == name)) %>%
   left_join(cid.map.uniq %>% select(name, inchikey, cid, cas), join_by(name == name)) %>%
-  left_join(cas.pc.uniq %>% select(Name, CID, Result), join_by(cid == CID)) %>%
+  left_join(cas.pc.uniq %>% select(Name, ID, Result), join_by(cid == ID)) %>%
   left_join(ids.other.uniq, join_by(cid == CID))
 
 
@@ -215,14 +222,21 @@ clean.pen.cid <- clean.pen %>% left_join(t2, join_by(inchikey == inchikey)) %>%
       TRUE ~ cid.y
     )
   ) %>%
-  select(-cid.x, -cid.y)
+  select(-cid.x, -cid.y) |>
+  group_by(cid) %>%
+  filter(n() == 1) %>%
+  slice(1) %>%
+  ungroup()
 
 
 clean.pen.ids <- pc_prop(clean.pen.cid$cid, properties = c("Title", "InChIKey", "InChI",
                                                       "SMILES","IUPACName",
                                                       "MolecularFormula"), verbose = F)
 
-clean.final <- clean.pen.cid %>%
+saveRDS(clean.pen.ids, "clean.pen.ids.RDS")
+clean.pen.ids <- clean.pen.ids  %>%  mutate(CID=as.character(CID))
+
+clean.final <- clean.pen.cid %>% filter(!is.na(cid)) %>%
   left_join(clean.pen.ids %>% filter(!is.na(CID)), join_by(cid == CID)) %>%
   group_by(inchikey) %>%
   filter(n() == 1) %>%
@@ -230,7 +244,7 @@ clean.final <- clean.pen.cid %>%
 
 # Both should be true...
 nrow(clean.final) == length(unique(clean.final$inchikey))
-nrow(clean.final) == length(unique(clean.final$cid)) + sum(is.na(clean.final$cid)) - 1
+nrow(clean.final) == length(unique(clean.final$cid))
 
 saveRDS(clean.final, "clean.final.RDS")
 
@@ -241,12 +255,12 @@ saveRDS(desc, "desc.RDS")
 glimpse(desc)
 view(desc)
 
-desc.comb <- desc %>% group_by(CID) %>%
+desc.comb <- desc %>% group_by(ID) %>%
   summarise(Result= paste(Result, collapse = ". "), .groups = "drop")
 
 
 clean.all <- clean.final %>%
-  left_join(desc.comb, join_by(cid == CID)) %>%
+  left_join(desc.comb, join_by(cid == ID)) %>%
   rename(desc = Result)
 
 # write.xlsx(clean.all,
@@ -421,10 +435,10 @@ t.chemicals <- readRDS("t.chemicals.RDS")
 saveRDS(t.properties.selected, "t.properties.selected.RDS")
 
 write.xlsx(t.chemicals,
-           "CEC_Table_Chemicals_20260811.xlsx")
+           "CEC_Table_Chemicals_20261220.xlsx")
 
 write.xlsx(t.properties.selected,
-           "CEC_Table_Properties_20260713.xlsx")
+           "CEC_Table_Properties_20261220.xlsx")
 
 # TABLE MEASUREMENTS
 
@@ -470,7 +484,7 @@ write.xlsx(t.properties.selected,
 get_csid("triclosan")
 
 csids <- get_csid(clean.all$inchikey, from = "inchikey", match = "all")
-
+saveRDS(csids, "csids.RDS")
 # cs_convert()
 
 
@@ -632,7 +646,7 @@ t.info2 <- t.info1 %>% left_join(t.chemicals %>% select(cid, inchikey),
 
 saveRDS(t.info2, "t.info2.rds")
 t.info2 <- readRDS("t.info2.rds")
-openxlsx::write.xlsx(t.info2, "CEC_Table_Information_20260812.xlsx")
+openxlsx::write.xlsx(t.info2, "CEC_Table_Information_20261220.xlsx")
 
 # do we need any info from epa? unlikely?
 # unique(epa.info.clean$propName)
